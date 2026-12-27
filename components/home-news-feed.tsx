@@ -10,7 +10,8 @@ import { TokenAvatar } from "@/components/token-avatar";
 
 /** Poll inside the 15–30m server cache window so slot 1 can flip when feeds update. */
 const POLL_MS = 10 * 60_000;
-const HOME_NEWS_LIMIT = 8;
+const HOME_NEWS_LIMIT = 6;
+const CARD_CHIP_LIMIT = 2;
 
 function cleanDisplayText(input: string) {
   return input
@@ -42,39 +43,31 @@ function HomeNewsCard({ item }: { item: SiteNewsItem }) {
   const source = cleanDisplayText(item.source) || "News";
   const title = cleanDisplayText(item.title);
   const excerpt = item.excerpt ? cleanDisplayText(item.excerpt) : "";
-  const chips = useMemo(() => matchNewsTickerChips(item.title), [item.title]);
-  const summaryHref = `/news/read?u=${encodeURIComponent(item.href)}`;
+  const chips = useMemo(() => {
+    const haystack = `${item.title} ${item.excerpt ?? ""}`.trim();
+    return matchNewsTickerChips(haystack, [], CARD_CHIP_LIMIT);
+  }, [item.title, item.excerpt]);
 
   return (
-    <article className="flex flex-col gap-2 rounded-xl border border-white/10 bg-white/[0.02] px-3.5 py-3 transition-colors hover:border-teal-400/25 hover:bg-white/[0.04]">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px]">
-        <span className="font-semibold uppercase tracking-wider text-teal-200/90">{source}</span>
-        <span className="tabular-nums text-zinc-600">·</span>
-        <span className="tabular-nums text-zinc-500">{formatTimeAgo(item.publishedAt)}</span>
-      </div>
-
+    <article className="flex min-h-[8.5rem] flex-col gap-3 rounded-2xl border border-teal-400/20 bg-white/[0.03] px-4 py-4 shadow-[0_0_24px_rgba(20,184,166,0.06)] transition-colors hover:border-teal-400/35 hover:bg-white/[0.045] sm:px-5 sm:py-5">
       <a
         href={item.href}
         target="_blank"
         rel="noopener noreferrer"
-        className="text-[13px] font-semibold leading-snug text-zinc-50 hover:text-teal-100 sm:text-sm"
+        className="text-[15px] font-bold leading-snug text-zinc-50 hover:text-teal-100 sm:text-base"
       >
         {title}
       </a>
-
       {excerpt ? (
-        <p className="line-clamp-3 text-[12px] leading-relaxed text-zinc-400 sm:text-[13px]">
-          {excerpt}
-        </p>
+        <p className="line-clamp-1 text-[13px] leading-relaxed text-zinc-400">{excerpt}</p>
       ) : null}
-
       {chips.length > 0 ? (
         <div className="flex flex-wrap gap-1.5">
           {chips.map((chip) => (
             <Link
               key={chip.symbol}
               href={chip.href}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-teal-400/45 bg-teal-500/20 px-2 font-mono text-[11px] font-bold uppercase tracking-wide text-teal-100 transition-colors hover:border-teal-300/60 hover:bg-teal-500/30"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-teal-400/45 bg-teal-500/20 px-2.5 font-mono text-[11px] font-bold uppercase tracking-wide text-teal-100 transition-colors hover:border-teal-300/60 hover:bg-teal-500/30"
             >
               <TokenAvatar symbol={chip.symbol} imageUrl={chip.imageUrl} size={24} />
               {chip.symbol}
@@ -82,30 +75,22 @@ function HomeNewsCard({ item }: { item: SiteNewsItem }) {
           ))}
         </div>
       ) : null}
-
-      <div className="mt-auto flex flex-wrap items-center gap-3 pt-0.5 text-[11px] font-semibold">
-        <a
-          href={item.href}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-teal-300/90 hover:text-teal-200 hover:underline"
-        >
-          Read →
-        </a>
-        <Link
-          href={summaryHref}
-          className="text-zinc-500 underline-offset-2 hover:text-teal-200 hover:underline"
-        >
-          Summary
-        </Link>
+      <div className="mt-auto flex min-h-9 items-center gap-2 text-[11px] text-zinc-500">
+        <span className="truncate font-semibold uppercase tracking-wider text-teal-200/90">
+          {source}
+        </span>
+        <span aria-hidden className="text-zinc-600">
+          ·
+        </span>
+        <span className="shrink-0 tabular-nums">{formatTimeAgo(item.publishedAt)}</span>
       </div>
     </article>
   );
 }
 
 /**
- * Home Market News — 8 text-only cards (RSS excerpt, no images).
- * Desktop: 2 columns. Mobile: stacked (home order places this first).
+ * Home Market News — 6 text-only cards (RSS excerpt, no images).
+ * Desktop: 2 columns. Mobile: stacked.
  */
 export function HomeNewsFeed({
   initialItems,
@@ -194,16 +179,10 @@ export function HomeNewsFeed({
             <p className="mt-0.5 truncate text-[10px] text-zinc-500">{sourcesLabel}</p>
           )}
         </div>
-        <Link
-          href="/news"
-          className="shrink-0 text-xs font-semibold text-teal-300/90 hover:text-teal-200 sm:text-[13px]"
-        >
-          All news →
-        </Link>
       </div>
 
       {shown.length > 0 ? (
-        <ul className="grid grid-cols-1 gap-2.5 md:grid-cols-2 md:gap-3">
+        <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-5">
           {shown.map((item) => (
             <li key={item.id}>
               <HomeNewsCard item={item} />
@@ -215,6 +194,15 @@ export function HomeNewsFeed({
           No headlines available right now.
         </p>
       )}
+
+      <p className="pt-1">
+        <Link
+          href="/news"
+          className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-300/90 hover:text-teal-200"
+        >
+          All news →
+        </Link>
+      </p>
     </section>
   );
 }

@@ -55,12 +55,12 @@ function HeatChip({
     <>
       <div className="flex items-center gap-1.5 sm:gap-2.5">
         <ChainIcon chainId={bucket.filterChain} size={24} />
-        <p className="truncate text-[13px] font-bold tracking-tight text-zinc-50 sm:text-lg">
+        <p className="truncate text-[13px] font-bold tracking-tight text-zinc-50 sm:text-base">
           {bucket.label}
         </p>
       </div>
       <p
-        className={`mt-2 font-mono text-2xl font-black tabular-nums leading-none sm:mt-3 sm:text-4xl ${
+        className={`mt-1.5 font-mono text-xl font-black tabular-nums leading-none sm:mt-2 sm:text-2xl ${
           empty ? "text-zinc-600" : up ? "text-teal-300" : "text-rose-300"
         }`}
       >
@@ -74,7 +74,7 @@ function HeatChip({
 
   return (
     <article
-      className={`glass-card flex min-h-[8.25rem] flex-col rounded-xl p-2.5 sm:min-h-[12rem] sm:rounded-2xl sm:p-5 ${chipTone(bucket, selected, isTop)}`}
+      className={`glass-card flex min-h-[7rem] flex-col rounded-xl p-2.5 sm:min-h-[8.5rem] sm:rounded-2xl sm:p-3.5 ${chipTone(bucket, selected, isTop)}`}
     >
       {isTokenCard && !empty ? (
         <Link href={bucket.href} className={headerClass}>
@@ -189,11 +189,11 @@ export function DexHeatRotation({
         <div>
           <h2
             id="dex-heat-heading"
-            className="text-base font-bold tracking-tight text-zinc-50 sm:text-2xl"
+            className="text-sm font-bold tracking-tight text-zinc-50 sm:text-base"
           >
             What&apos;s rotating
           </h2>
-          <p className="mt-0.5 flex items-center gap-1.5 text-[10px] leading-snug text-zinc-500 sm:mt-1 sm:text-xs">
+          <p className="mt-0.5 flex items-center gap-1.5 text-[10px] leading-snug text-zinc-500">
             <span className="inline-block size-1.5 shrink-0 rounded-full bg-teal-400" aria-hidden />
             Real-time momentum across key ecosystems
           </p>

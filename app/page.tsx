@@ -10,6 +10,8 @@ import {
   type ChainMoversBoard,
 } from "@/lib/dex-chain-movers";
 import { getDexNarrativeHeat, type DexHeatSnapshot } from "@/lib/dex-narrative-heat";
+import { getDexScreenerLowCaps } from "@/lib/dexscreener-low-caps";
+import type { LowCapRow } from "@/lib/dashboard-data";
 
 const TITLE = "Narrative rotation + live Dex movers | AltCoin Depot";
 const DESCRIPTION =
@@ -84,6 +86,22 @@ async function fetchHomeMoversSoft(): Promise<{
   } catch (error) {
     console.error("[page] Home movers fetch failed.", error);
     return { rows: [], boards: [] };
+  }
+}
+
+/** Reuses the cached DexScreener low-cap list — no new upstream API. */
+async function fetchHomeLowCapsSoft(): Promise<LowCapRow[]> {
+  try {
+    const rows = await Promise.race([
+      getDexScreenerLowCaps(),
+      new Promise<null>((resolve) => {
+        setTimeout(() => resolve(null), 4_000);
+      }),
+    ]);
+    return rows ?? [];
+  } catch (error) {
+    console.error("[page] Home low-caps fetch failed.", error);
+    return [];
   }
 }
 
@@ -164,10 +182,11 @@ export default async function Home({
   const params = await searchParams;
   const watchlistOnly = params.watchlist === "1" || params.watchlist === "true";
   // No getDashboardSnapshot — that path fans out CoinGecko.
-  const [homeNews, movers, dexHeat] = await Promise.all([
+  const [homeNews, movers, dexHeat, lowCaps] = await Promise.all([
     fetchHomeNewsSoft(SITE_NEWS_HOME_LIMIT),
     fetchHomeMoversSoft(),
     fetchDexHeatSoft(),
+    fetchHomeLowCapsSoft(),
   ]);
   const snapshot = homeShellSnapshot();
   const fetchedAt = Date.now();
@@ -185,6 +204,7 @@ export default async function Home({
           topMovers={movers.rows}
           moverBoards={movers.boards}
           dexHeat={dexHeat}
+          lowCaps={lowCaps}
         />
       </main>
     </>

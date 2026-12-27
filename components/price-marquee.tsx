@@ -75,7 +75,7 @@ function TickerItem({ item, compact }: { item: MarqueeItem; compact: boolean }) 
  */
 export function PriceMarquee() {
   const pathname = usePathname() || "/";
-  const compact = pathname === "/news";
+  const compact = pathname === "/" || pathname === "/news";
   const [items, setItems] = useState<MarqueeItem[]>([]);
 
   useEffect(() => {
