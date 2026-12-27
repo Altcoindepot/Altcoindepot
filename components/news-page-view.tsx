@@ -23,37 +23,34 @@ export type NewsDexMover = {
 
 type TabId = "headlines" | "pulse";
 
-const PROMOS = [
-  {
-    href: "/dex-scanner",
-    title: "Dex Scanner",
-    blurb: "Scan liquid pairs across chains — live Dex volume and liquidity.",
-  },
-  {
-    href: "/new-low-caps",
-    title: "New low caps",
-    blurb: "Fresh low-cap Dex pairs with live price and liquidity checks.",
-  },
-] as const;
+const CARD_COUNT = 12;
+const CARD_CHIP_LIMIT = 2;
 
-function PromoCard({ index }: { index: number }) {
-  const promo = PROMOS[index % PROMOS.length]!;
-  return (
-    <li>
-      <Link
-        href={promo.href}
-        className="glass-panel block rounded-xl border border-teal-400/20 bg-teal-500/[0.06] px-3.5 py-3 transition-colors hover:border-teal-400/35 hover:bg-teal-500/10"
-      >
-        <span className="text-[9px] font-semibold uppercase tracking-wider text-teal-200/90">
-          On AltCoin Depot
-        </span>
-        <span className="mt-1 block text-[13px] font-semibold text-zinc-50 sm:text-sm">
-          {promo.title} →
-        </span>
-        <span className="mt-0.5 block text-[11px] leading-snug text-zinc-500">{promo.blurb}</span>
-      </Link>
-    </li>
-  );
+function cleanNewsText(input: string) {
+  return input
+    .replace(/&amp;(?:nbsp|#0*160|#x0*A0);/gi, " ")
+    .replace(/&nbsp;|&#0*160;|&#x0*A0;/gi, " ")
+    .replace(/\u00a0/g, " ")
+    .replace(/&lt;/gi, "")
+    .replace(/&gt;/gi, "")
+    .replace(/&amp;/gi, "&")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/https?:\/\/\S+/gi, "")
+    .replace(/\bwww\.\S+/gi, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function oneLineSummary(item: SiteNewsItem): string {
+  const excerpt = item.excerpt ? cleanNewsText(item.excerpt) : "";
+  if (excerpt) return excerpt;
+  return "";
+}
+
+function storyChips(item: SiteNewsItem) {
+  const haystack = `${item.title} ${item.excerpt ?? ""}`.trim();
+  // Featured cards: core majors only — skip listed low-caps so years/noise never chip.
+  return matchNewsTickerChips(haystack, [], CARD_CHIP_LIMIT);
 }
 
 function MoverChip({ mover }: { mover: NewsDexMover }) {
@@ -76,6 +73,62 @@ function MoverChip({ mover }: { mover: NewsDexMover }) {
       <span>{formatDexPct(mover.changePct)}</span>
       <span className="text-[9px] font-semibold uppercase text-zinc-500">{mover.window}</span>
     </Link>
+  );
+}
+
+function TokenChipRow({
+  chips,
+}: {
+  chips: ReturnType<typeof matchNewsTickerChips>;
+}) {
+  if (chips.length === 0) return null;
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {chips.map((chip) => (
+        <Link
+          key={chip.symbol}
+          href={chip.href}
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-teal-400/45 bg-teal-500/20 px-2.5 font-mono text-[11px] font-bold uppercase tracking-wide text-teal-100 transition-colors hover:border-teal-300/60 hover:bg-teal-500/30 hover:text-teal-50"
+        >
+          <TokenAvatar symbol={chip.symbol} imageUrl={chip.imageUrl} size={24} />
+          {chip.symbol}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+function NewsStoryCard({ item }: { item: SiteNewsItem }) {
+  const chips = useMemo(() => storyChips(item), [item]);
+  const summary = oneLineSummary(item);
+  const title = cleanNewsText(item.title) || item.title;
+
+  return (
+    <li>
+      <article className="flex min-h-[8.5rem] flex-col gap-3 rounded-2xl border border-teal-400/20 bg-white/[0.03] px-4 py-4 shadow-[0_0_24px_rgba(20,184,166,0.06)] transition-colors hover:border-teal-400/35 hover:bg-white/[0.045] sm:px-5 sm:py-5">
+        <a
+          href={item.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-[15px] font-bold leading-snug text-zinc-50 hover:text-teal-100 sm:text-base"
+        >
+          {title}
+        </a>
+        {summary ? (
+          <p className="line-clamp-1 text-[13px] leading-relaxed text-zinc-400">{summary}</p>
+        ) : null}
+        <TokenChipRow chips={chips} />
+        <div className="mt-auto flex min-h-9 items-center gap-2 text-[11px] text-zinc-500">
+          <span className="truncate font-semibold uppercase tracking-wider text-teal-200/90">
+            {item.source}
+          </span>
+          <span aria-hidden className="text-zinc-600">
+            ·
+          </span>
+          <span className="shrink-0 tabular-nums">{formatTimeAgo(item.publishedAt)}</span>
+        </div>
+      </article>
+    </li>
   );
 }
 
@@ -136,6 +189,25 @@ function HeadlineRow({
   );
 }
 
+function MoversStrip({ movers }: { movers: NewsDexMover[] }) {
+  if (movers.length === 0) return null;
+  return (
+    <section
+      aria-label="Moving on Dex"
+      className="mt-8 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5"
+    >
+      <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+        Moving on Dex
+      </p>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {movers.map((m) => (
+          <MoverChip key={m.id} mover={m} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export function NewsPageView({
   items,
   sourcesLabel,
@@ -159,20 +231,8 @@ export function NewsPageView({
   }, [listedTickers, movers]);
   const movingTop = movers.slice(0, 3);
   const pulseMovers = movers.slice(0, 5);
-
-  const feedRows = useMemo(() => {
-    const rows: Array<{ kind: "article"; item: SiteNewsItem } | { kind: "promo"; index: number }> =
-      [];
-    let promoIndex = 0;
-    items.forEach((item, i) => {
-      rows.push({ kind: "article", item });
-      if ((i + 1) % 3 === 0) {
-        rows.push({ kind: "promo", index: promoIndex });
-        promoIndex += 1;
-      }
-    });
-    return rows;
-  }, [items]);
+  const featured = items.slice(0, CARD_COUNT);
+  const rest = items.slice(CARD_COUNT);
 
   const tabClass = (id: TabId) =>
     `inline-flex min-h-9 items-center rounded-full px-3 text-xs font-semibold transition-colors ${
@@ -182,7 +242,7 @@ export function NewsPageView({
     }`;
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="mx-auto max-w-3xl overflow-x-hidden">
       <p className="text-[10px] uppercase tracking-widest text-zinc-500">
         <Link href="/" className="hover:text-teal-200">
           Home
@@ -221,37 +281,27 @@ export function NewsPageView({
 
       {tab === "headlines" ? (
         <>
-          {movingTop.length > 0 ? (
-            <section
-              aria-label="Moving on Dex"
-              className="mt-4 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5"
-            >
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-                Moving on Dex
-              </p>
-              <div className="mt-2 flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                {movingTop.map((m) => (
-                  <MoverChip key={m.id} mover={m} />
-                ))}
-              </div>
-            </section>
-          ) : null}
-
-          <ul className="mt-4 flex flex-col gap-2 sm:mt-5 sm:gap-2.5">
-            {feedRows.length > 0 ? (
-              feedRows.map((row) =>
-                row.kind === "promo" ? (
-                  <PromoCard key={`promo-${row.index}`} index={row.index} />
-                ) : (
-                  <HeadlineRow key={row.item.id} item={row.item} listed={listed} />
-                ),
-              )
+          <ul className="mt-6 flex flex-col gap-5 sm:mt-7 sm:gap-6">
+            {featured.length > 0 ? (
+              featured.map((item) => (
+                <NewsStoryCard key={item.id} item={item} />
+              ))
             ) : (
               <li className="glass-panel rounded-xl px-4 py-6 text-sm text-zinc-500">
                 No headlines available right now.
               </li>
             )}
           </ul>
+
+          <MoversStrip movers={movingTop} />
+
+          {rest.length > 0 ? (
+            <ul className="mt-6 flex flex-col gap-2 sm:gap-2.5">
+              {rest.map((item) => (
+                <HeadlineRow key={item.id} item={item} listed={listed} />
+              ))}
+            </ul>
+          ) : null}
         </>
       ) : (
         <section aria-label="Dex pulse" className="mt-4">
