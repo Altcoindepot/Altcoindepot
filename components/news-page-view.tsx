@@ -8,6 +8,7 @@ import { formatDexPct } from "@/lib/dex-pair-fields";
 import { matchNewsTickerChips, type NewsTickerCandidate } from "@/lib/news-tickers";
 import { resolveTokenImageUrl } from "@/lib/token-image";
 import { TokenAvatar } from "@/components/token-avatar";
+import { NewsTokenChip } from "@/components/news-token-chip";
 
 export type NewsDexMover = {
   id: string;
@@ -85,14 +86,12 @@ function TokenChipRow({
   return (
     <div className="flex flex-wrap gap-1.5">
       {chips.map((chip) => (
-        <Link
+        <NewsTokenChip
           key={chip.symbol}
+          symbol={chip.symbol}
           href={chip.href}
           className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-teal-400/45 bg-teal-500/20 px-2.5 font-mono text-[11px] font-bold uppercase tracking-wide text-teal-100 transition-colors hover:border-teal-300/60 hover:bg-teal-500/30 hover:text-teal-50"
-        >
-          <TokenAvatar symbol={chip.symbol} imageUrl={chip.imageUrl} size={24} />
-          {chip.symbol}
-        </Link>
+        />
       ))}
     </div>
   );
@@ -173,14 +172,12 @@ function HeadlineRow({
         {chips.length > 0 ? (
           <div className="mt-2.5 flex flex-wrap gap-2">
             {chips.map((chip) => (
-              <Link
+              <NewsTokenChip
                 key={chip.symbol}
+                symbol={chip.symbol}
                 href={chip.href}
                 className="inline-flex min-h-11 items-center gap-2 rounded-full border border-teal-400/45 bg-teal-500/20 px-3 font-mono text-[12px] font-bold uppercase tracking-wide text-teal-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] transition-colors hover:border-teal-300/60 hover:bg-teal-500/30 hover:text-teal-50 active:bg-teal-500/35"
-              >
-                <TokenAvatar symbol={chip.symbol} imageUrl={chip.imageUrl} size={24} />
-                {chip.symbol}
-              </Link>
+              />
             ))}
           </div>
         ) : null}
