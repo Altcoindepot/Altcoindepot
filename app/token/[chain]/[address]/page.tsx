@@ -4,7 +4,7 @@ import { SiteHeader } from "@/components/site-header";
 import { DexTokenView } from "@/components/dex-token-view";
 import type { TokenStayMover } from "@/components/token-stay-rail";
 import { getDexScreenerTokenPage } from "@/lib/dexscreener-token";
-import { peekGeckoCoinStatsCached } from "@/lib/gecko-coin-stats";
+import { getGeckoCoinStats, peekGeckoCoinStatsCached } from "@/lib/gecko-coin-stats";
 import { getGeckoTerminalTrades, type DexTrade } from "@/lib/geckoterminal-trades";
 import { buildTokenSeoCopy } from "@/lib/token-seo";
 import { dexTokenPath, isCanonicalTokenRoute, sameTokenAddress } from "@/lib/dex-token-path";
@@ -171,12 +171,26 @@ export default async function DexTokenPage({ params, searchParams }: Props) {
 
   redirectAliasToCanonical(chain, address, token, preferPair);
 
-  const geckoStats = peekGeckoCoinStatsCached({
-    chain: token.chain,
-    address: token.address,
-  });
-
-  const [trades, moversBoards, headlines] = await Promise.all([
+  const [geckoStats, trades, moversBoards, headlines] = await Promise.all([
+    softTimeout(
+      getGeckoCoinStats({
+        chain: token.chain,
+        address: token.address,
+      }).catch((err) => {
+        console.warn("[token] top-50 CoinGecko stats failed", err);
+        return peekGeckoCoinStatsCached({
+          chain: token.chain,
+          address: token.address,
+        });
+      }),
+      8000,
+      peekGeckoCoinStatsCached({
+        chain: token.chain,
+        address: token.address,
+      }),
+      "top-50 gecko stats",
+    ),
+   
     getGeckoTerminalTrades(token.chain, token.pairAddress).catch((err) => {
       console.warn("[token] GeckoTerminal trades failed", err);
       return [] as DexTrade[];

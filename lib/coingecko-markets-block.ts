@@ -6,6 +6,12 @@
 const MARKETS_PATH_RE = /(?:^|\/)coins\/markets(?:\/|\?|#|$)/i;
 const COINGECKO_HOST_RE = /(?:^|\.)(?:api|pro-api)\.coingecko\.com$/i;
 
+function redactCoinGeckoUrl(urlOrPath: string): string {
+  return urlOrPath
+    .replace(/([?&](?:x_cg_demo_api_key|x_cg_pro_api_key)=)[^&]*/gi, "$1REDACTED")
+    .slice(0, 180);
+}
+
 export function urlStringFromFetchInput(input: RequestInfo | URL): string {
   if (typeof input === "string") return input;
   if (input instanceof URL) return input.href;
@@ -60,11 +66,37 @@ export function blockCoinGeckoMarkets(opts: {
   urlOrPath: string;
   via: "coinGeckoFetch" | "global-fetch";
 }): Response {
-  const clipped = opts.urlOrPath.slice(0, 180);
   console.error("[coingecko] BLOCKED /coins/markets", {
     route: opts.route,
     via: opts.via,
-    url: clipped,
+    url: redactCoinGeckoUrl(opts.urlOrPath),
   });
   return blockedCoinGeckoMarketsResponse();
+}
+
+export function blockedCoinGeckoResponse(reason: string): Response {
+  return new Response("[]", {
+    status: 451,
+    statusText: `CoinGecko blocked (${reason})`,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+/** Log + return 451 for any non-allowlisted CoinGecko call. Never throws. */
+export function blockCoinGeckoRequest(opts: {
+  route: string;
+  urlOrPath: string;
+  via: "coinGeckoFetch" | "global-fetch";
+  reason: string;
+}): Response {
+  if (opts.reason === "coins/markets" || isCoinGeckoMarketsUrl(opts.urlOrPath)) {
+    return blockCoinGeckoMarkets(opts);
+  }
+  console.error("[coingecko] BLOCKED", {
+    route: opts.route,
+    via: opts.via,
+    reason: opts.reason,
+    url: redactCoinGeckoUrl(opts.urlOrPath),
+  });
+  return blockedCoinGeckoResponse(opts.reason);
 }

@@ -74,12 +74,18 @@ export function TokenGeckoStatsPanel({
         </h2>
         <p className="text-[10px] text-zinc-500">
           {stats
-            ? "Fundamentals via CoinGecko · delayed up to 2h"
-            : "ATH/ATL when CoinGecko is cached · otherwise —"}
+            ? "Fundamentals via CoinGecko · delayed up to 6h"
+            : "Stats from Dex."}
         </p>
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {stats ? (
+          <>
+            <Stat label="Price (Gecko)">{formatAthAtl(stats.priceUsd)}</Stat>
+            <Stat label="Volume (Gecko)">{formatCompactUsd(stats.volumeUsd)}</Stat>
+          </>
+        ) : null}
         <Stat label="ATH">
           {formatAthAtl(stats?.athUsd ?? null)}
           {stats?.athDate ? (

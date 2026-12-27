@@ -131,7 +131,7 @@ export function DexTokenView({
               <span className={ds.badgeInfo}>{chainLabel}</span>
               <DexVenueBadge dexId={token.dexId} dexLabel={token.dexLabel} />
               {notOnGecko ? (
-                <span className={ds.badgeWarn}>Not on CoinGecko yet</span>
+                <span className={ds.badgeWarn}>Stats from Dex.</span>
               ) : null}
             </div>
             <p className="mt-1 text-sm text-zinc-400">
@@ -205,7 +205,7 @@ export function DexTokenView({
         </p>
       </div>
 
-      {/* 4) ATH/ATL — cached Gecko only; else "—" (no live Gecko fetch on this page) */}
+      {/* 4) Top-50 CoinGecko cache, otherwise Dex-only note */}
       <TokenGeckoStatsPanel stats={geckoStats} alwaysShowAthAtl />
 
       {token.projectLinks && token.projectLinks.length > 0 ? (

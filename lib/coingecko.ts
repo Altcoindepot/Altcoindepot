@@ -1,9 +1,13 @@
 import { cache } from "react";
 import { isProductionBuild } from "@/lib/build-phase";
+import { classifyCoinGeckoRequest } from "@/lib/coingecko-allowlist";
 import {
   blockCoinGeckoMarkets,
+  blockCoinGeckoRequest,
   isCoinGeckoMarketsUrl,
 } from "@/lib/coingecko-markets-block";
+import { getTop50CoinDetail } from "@/lib/top-50-gecko-cache";
+import { isTop50CoinId } from "@/lib/top-50-coins";
 
 /**
  * Single control point for all CoinGecko traffic.
@@ -14,8 +18,8 @@ import {
  * - COINGECKO_LIVE — "true" to allow live calls locally; Production defaults on
  *   when the flag is unset and an API key is present
  *
- * `/coins/markets` is HARD-BLOCKED (coinGeckoFetch + global fetch patch).
- * Allowed: `/coins/{id}` and contract lookups only.
+ * `/coins/markets` and other list endpoints are HARD-BLOCKED.
+ * Allowed: `/coins/{id}` and known top-50 contract lookups only.
  */
 export type CoinGeckoApiPlan = "demo" | "pro";
 
@@ -94,8 +98,8 @@ function withCoinGeckoApiKey(url: string): string {
   return parsed.toString();
 }
 
-/** Default HTTP cache TTL — CoinGecko Demo/free-tier friendly (1 hour). */
-export const COINGECKO_REVALIDATE_SECONDS = 3600;
+/** Default HTTP cache TTL — top-50 encyclopedia only (6 hours). */
+export const COINGECKO_REVALIDATE_SECONDS = 6 * 60 * 60;
 
 /** Fetch a CoinGecko path with the shared base URL + API key. */
 export async function coinGeckoFetch(
@@ -108,6 +112,16 @@ export async function coinGeckoFetch(
   // HARD BLOCK — before URL build / network. Covers path and absolute forms.
   if (isCoinGeckoMarketsUrl(path) || isCoinGeckoMarketsUrl(endpoint)) {
     return blockCoinGeckoMarkets({ route, urlOrPath: path, via: "coinGeckoFetch" });
+  }
+
+  const allowed = classifyCoinGeckoRequest(path);
+  if (!allowed.allow) {
+    return blockCoinGeckoRequest({
+      route,
+      urlOrPath: path,
+      via: "coinGeckoFetch",
+      reason: allowed.reason,
+    });
   }
 
   const skip = getCoinGeckoLiveSkipReason();
@@ -135,6 +149,15 @@ export async function coinGeckoFetch(
   // Second gate — final URL must never contain /coins/markets (no leading-slash misses).
   if (isCoinGeckoMarketsUrl(normalized)) {
     return blockCoinGeckoMarkets({ route, urlOrPath: normalized, via: "coinGeckoFetch" });
+  }
+  const allowedFinal = classifyCoinGeckoRequest(normalized);
+  if (!allowedFinal.allow) {
+    return blockCoinGeckoRequest({
+      route,
+      urlOrPath: normalized,
+      via: "coinGeckoFetch",
+      reason: allowedFinal.reason,
+    });
   }
 
   const { next: nextInit, cache, route: _route, ...rest } = init ?? {};
@@ -303,6 +326,8 @@ export type CoinGeckoDetail = {
     low_24h?: Record<string, number>;
     ath?: Record<string, number>;
     atl?: Record<string, number>;
+    ath_date?: Record<string, string>;
+    atl_date?: Record<string, string>;
     ath_change_percentage?: Record<string, number>;
     atl_change_percentage?: Record<string, number>;
     price_change_percentage_24h?: number | null;
@@ -340,7 +365,7 @@ async function fetchCoinDetailWithRetries(safe: string): Promise<CoinLookupResul
     try {
       res = await coinGeckoFetch(`/coins/${encodeURIComponent(safe)}?${q}`, {
         cache: "force-cache",
-        next: { revalidate: 7200 },
+        next: { revalidate: COINGECKO_REVALIDATE_SECONDS },
         route: "/coin/[id]",
       });
     } catch {
@@ -376,13 +401,6 @@ async function fetchCoinDetailWithRetries(safe: string): Promise<CoinLookupResul
   return { status: "unavailable" };
 }
 
-/** 2h success-only memory for `/coins/{id}` — never caches not_found / unavailable. */
-const COIN_DETAIL_SUCCESS_TTL_MS = 2 * 60 * 60 * 1000;
-const coinDetailSuccessCache = new Map<
-  string,
-  { coin: CoinGeckoDetail; fetchedAtMs: number }
->();
-
 /** Result of fetching `/coins/{id}` — never throws; use this when you must distinguish API failure from missing coin. */
 export type CoinLookupResult =
   | { status: "ok"; coin: CoinGeckoDetail }
@@ -394,21 +412,15 @@ export const lookupCoinById = cache(async (id: string): Promise<CoinLookupResult
   if (!/^[a-z0-9_-]+$/i.test(safe)) {
     return { status: "not_found" };
   }
-
-  const now = Date.now();
-  const hit = coinDetailSuccessCache.get(safe);
-  if (hit && now - hit.fetchedAtMs < COIN_DETAIL_SUCCESS_TTL_MS) {
-    return { status: "ok", coin: hit.coin };
-  }
-
-  const result = await fetchCoinDetailWithRetries(safe);
-  if (result.status === "ok") {
-    coinDetailSuccessCache.set(safe, {
-      coin: result.coin,
-      fetchedAtMs: now,
+  if (!isTop50CoinId(safe)) {
+    console.error("[coingecko] BLOCKED non-top-50 /coins/{id}", {
+      route: "lookupCoinById",
+      id: safe,
     });
+    return { status: "unavailable" };
   }
-  return result;
+
+  return getTop50CoinDetail(safe, fetchCoinDetailWithRetries);
 });
 
 /** Coin detail or `null` if missing or unavailable — callers cannot tell which; prefer {@link lookupCoinById} when routing UX depends on it. */

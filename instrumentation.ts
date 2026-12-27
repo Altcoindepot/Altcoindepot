@@ -2,8 +2,10 @@
  * Server boot hook — patch global fetch so `/coins/markets` never reaches CoinGecko,
  * including Next Data Cache revalidation of stale fetch URLs from older deploys.
  */
+import { classifyCoinGeckoRequest, geckoApiPathFromUrlOrPath } from "@/lib/coingecko-allowlist";
 import {
   blockCoinGeckoMarkets,
+  blockCoinGeckoRequest,
   isCoinGeckoMarketsUrl,
   urlStringFromFetchInput,
 } from "@/lib/coingecko-markets-block";
@@ -29,8 +31,19 @@ export async function register() {
         via: "global-fetch",
       });
     }
+    if (geckoApiPathFromUrlOrPath(url)) {
+      const allowed = classifyCoinGeckoRequest(url);
+      if (!allowed.allow && allowed.reason !== "not-coingecko") {
+        return blockCoinGeckoRequest({
+          route: "global-fetch",
+          urlOrPath: url,
+          via: "global-fetch",
+          reason: allowed.reason,
+        });
+      }
+    }
     return originalFetch(input, init);
   };
 
-  console.info("[coingecko] markets fetch guard armed", { runtime });
+  console.info("[coingecko] top-50 allowlist fetch guard armed", { runtime });
 }
